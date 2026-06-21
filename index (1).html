@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<script>
+/* Перехват любых "Script error" от внешних скриптов (Telegram SDK, шрифты, CDN).
+   Стоит самым первым, чтобы ловить всё. На работу приложения эти ошибки не влияют. */
+window.addEventListener('error', function(e){
+  if(!e || !e.filename || e.message==='Script error.' || e.message===''){ if(e.preventDefault)e.preventDefault(); return true; }
+}, true);
+window.addEventListener('unhandledrejection', function(e){ if(e.preventDefault)e.preventDefault(); });
+window.onerror=function(){ return true; };
+</script>
+<title>ARNO · Склад · v2</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f3f1ec;
+  --card:#ffffff;
+  --ink:#16140f;
+  --ink-soft:#5c574d;
+  --line:#e3dfd6;
+  --line-soft:#ece9e1;
+  --good:#2f7d4f;
+  --warn:#c2691b;
+  --bad:#b23636;
+  --bad-bg:#f8e9e7;
+  --warn-bg:#f8efe2;
+  --good-bg:#e8f1ea;
+  --shadow:0 1px 2px rgba(22,20,15,.04), 0 8px 24px rgba(22,20,15,.06);
+  --r:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--paper);color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{padding-bottom:84px;font-size:17px;line-height:1.45}
+button{font-family:inherit;cursor:pointer}
+input,select,textarea{font-family:inherit;font-size:17px}
+.mono{font-variant-numeric:tabular-nums}
+
+.top{position:sticky;top:0;z-index:30;background:rgba(243,241,236,.86);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);padding:14px 18px;display:flex;align-items:center;justify-content:space-between}
+.brand{font-family:Unbounded;font-weight:700;letter-spacing:.18em;font-size:19px}
+.brand small{display:block;font-family:Inter;font-weight:500;letter-spacing:.02em;font-size:11px;color:var(--ink-soft);margin-top:2px}
+.role{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 13px;font-size:13px;font-weight:600;color:var(--ink-soft)}
+.role b{color:var(--ink)}
+.role .dot{width:7px;height:7px;border-radius:50%;background:var(--good)}
+
+.wrap{max-width:520px;margin:0 auto;padding:18px}
+.screen{display:none;animation:fade .22s ease}
+.screen.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+h1.title{font-family:Unbounded;font-weight:600;font-size:25px;letter-spacing:-.01em;margin:2px 0 4px}
+.sub{color:var(--ink-soft);font-size:14px;margin:0 0 18px}
+
+.kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:18px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:15px 12px;box-shadow:var(--shadow)}
+.kpi .n{font-family:Unbounded;font-weight:600;font-size:27px;line-height:1}
+.kpi .l{font-size:12px;color:var(--ink-soft);margin-top:7px;line-height:1.25}
+.kpi.alert .n{color:var(--bad)}
+
+.qa{display:grid;grid-template-columns:1fr 1fr;gap:11px;margin-bottom:22px}
+.qa button{display:flex;flex-direction:column;align-items:flex-start;gap:9px;background:var(--ink);color:#fbfaf7;border:none;border-radius:var(--r);padding:17px;text-align:left;box-shadow:var(--shadow)}
+.qa button.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.qa button .ic{font-size:22px}
+.qa button .t{font-weight:600;font-size:16px}
+.qa button .d{font-size:12.5px;opacity:.72;font-weight:400}
+
+.sec{display:flex;align-items:center;justify-content:space-between;margin:22px 0 12px}
+.sec h2{font-family:Unbounded;font-weight:500;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);margin:0}
+.sec .cnt{font-size:13px;color:var(--ink-soft)}
+
+.row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 15px;margin-bottom:9px;box-shadow:var(--shadow)}
+.row:active{transform:scale(.995)}
+.row.sel{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+.row .thumb{width:46px;height:46px;border-radius:11px;background:var(--line-soft);display:flex;align-items:center;justify-content:center;font-family:Unbounded;font-weight:600;font-size:12px;color:var(--ink-soft);flex:0 0 auto;overflow:hidden}
+.row .thumb img{width:100%;height:100%;object-fit:cover}
+.row .meta{flex:1;min-width:0}
+.row .meta .nm{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta .art{font-size:13px;color:var(--ink-soft);margin-top:3px}
+.row .qty{text-align:right;flex:0 0 auto}
+.row .qty .num{font-family:Unbounded;font-weight:600;font-size:23px;line-height:1}
+.row .qty .u{font-size:13px;color:var(--ink-soft);margin-top:2px}
+.tag{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.03em;padding:4px 9px;border-radius:7px;background:var(--line-soft);color:var(--ink-soft);text-transform:uppercase}
+.tag.low{background:var(--warn-bg);color:var(--warn)}
+.tag.zero{background:var(--bad-bg);color:var(--bad)}
+
+.seg{display:flex;gap:4px;background:var(--line-soft);border-radius:12px;padding:4px;margin-bottom:14px}
+.seg button{flex:1;border:none;background:transparent;border-radius:9px;padding:11px 4px;font-size:14.5px;font-weight:600;color:var(--ink-soft)}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.rangetabs button{font-size:13.5px;padding:10px 2px}
+
+.search{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px 15px;margin-bottom:12px;outline:none;font-size:16px}
+.search:focus{border-color:var(--ink)}
+.listcount{font-size:13px;color:var(--ink-soft);margin:2px 2px 12px}
+
+.pcard{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;box-shadow:var(--shadow);margin-bottom:16px}
+.pcard .ph{height:170px;background:var(--line-soft);display:flex;align-items:center;justify-content:center;font-family:Unbounded;color:var(--ink-soft);position:relative}
+.pcard .ph img{width:100%;height:100%;object-fit:cover}
+.pcard .ph .add-ph{position:absolute;bottom:10px;right:10px;background:rgba(22,20,15,.78);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:600}
+.pcard .body{padding:17px}
+.pcard .body .art{font-size:13px;color:var(--ink-soft);letter-spacing:.04em}
+.pcard .body h3{font-family:Unbounded;font-weight:600;font-size:20px;margin:4px 0 0}
+.big{display:flex;gap:10px;margin:16px 0}
+.big .box{flex:1;border:1px solid var(--line);border-radius:13px;padding:15px}
+.big .box .n{font-family:Unbounded;font-weight:600;font-size:28px;line-height:1}
+.big .box .l{font-size:12px;color:var(--ink-soft);margin-top:7px}
+.big .box.limit{border-color:var(--bad);background:var(--bad-bg)}
+.big .box.limit .n{color:var(--bad)}
+
+.comp{margin-bottom:12px}
+.comp .top-l{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
+.comp .top-l .r{color:var(--ink-soft)}
+.comp .top-l .r b{color:var(--ink);font-size:16px}
+.comp .bar{height:8px;border-radius:4px;background:var(--line-soft);overflow:hidden}
+.comp .bar i{display:block;height:100%;background:var(--ink);border-radius:4px}
+.comp.limit .top-l .r b{color:var(--bad)}
+.comp.limit .bar i{background:var(--bad)}
+.comp .miss{font-size:12px;color:var(--bad);margin-top:4px}
+
+.field{margin-bottom:14px}
+.field label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}
+.field input,.field select,.field textarea{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:14px 15px;outline:none;font-size:17px}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:var(--ink)}
+.field textarea{min-height:120px;resize:vertical;line-height:1.5}
+.hint{font-size:13px;color:var(--ink-soft);margin-top:7px}
+.btn{width:100%;border:none;background:var(--ink);color:#fbfaf7;border-radius:13px;padding:17px;font-size:17px;font-weight:600;box-shadow:var(--shadow)}
+.btn:disabled{opacity:.4}
+.btn.sec{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:var(--bad)}
+.btnrow{display:flex;gap:10px;margin:10px 0 0}
+.btnrow .btn{margin:0}
+
+.notice{border-radius:12px;padding:13px 15px;font-size:14px;line-height:1.45;margin-bottom:14px}
+.notice.warn{background:var(--warn-bg);color:var(--warn);border:1px solid #e6d3b3}
+.notice.bad{background:var(--bad-bg);color:var(--bad);border:1px solid #efc9c4}
+.notice.good{background:var(--good-bg);color:var(--good);border:1px solid #c5decf}
+.notice b{font-weight:700}
+
+.ptab{background:var(--card);border:1px solid var(--line);border-radius:13px;overflow:hidden;margin-bottom:14px}
+.ptab .pr{display:flex;justify-content:space-between;align-items:center;padding:13px 15px;border-bottom:1px solid var(--line-soft);font-size:15px}
+.ptab .pr:last-child{border-bottom:none}
+.ptab .pr .a{font-size:13px;color:var(--ink-soft)}
+.ptab .pr .d{font-family:Unbounded;font-weight:600;font-size:18px;display:flex;align-items:center;gap:10px}
+.ptab .pr.err .d{color:var(--bad)}
+.ptab .pr .x{border:1px solid var(--line);background:var(--card);border-radius:8px;width:32px;height:32px;color:var(--ink-soft);font-size:16px}
+
+.stub{text-align:center;padding:40px 24px;color:var(--ink-soft)}
+.stub .ic{font-size:36px;margin-bottom:12px;opacity:.5}
+.stub h3{font-family:Unbounded;font-weight:600;color:var(--ink);margin:0 0 8px}
+
+.jrow{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-bottom:8px;box-shadow:var(--shadow)}
+.jrow .h{display:flex;justify-content:space-between;font-size:12.5px;color:var(--ink-soft)}
+.jrow .b{font-size:15px;margin-top:6px}
+.jrow .b .k{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.03em;padding:3px 8px;border-radius:6px;margin-right:8px;text-transform:uppercase}
+.k.pack{background:#eae6f3;color:#5a4b86}
+.k.recv{background:var(--good-bg);color:var(--good)}
+.k.ship{background:#e7eef5;color:#3a5e80}
+.k.inv{background:var(--warn-bg);color:var(--warn)}
+.k.edit{background:var(--line-soft);color:var(--ink-soft)}
+
+.empty{text-align:center;color:var(--ink-soft);font-size:15px;padding:30px}
+
+.editline{display:flex;gap:8px;align-items:center}
+.editline input{width:112px;text-align:right;border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-family:Unbounded;font-weight:600;font-size:19px}
+
+.acc{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:9px;box-shadow:var(--shadow);overflow:hidden}
+.acc.open{border-color:var(--ink)}
+.acc .head{display:flex;align-items:center;gap:12px;padding:14px 15px}
+.acc .head .thumb{width:44px;height:44px;border-radius:11px;background:var(--line-soft);display:flex;align-items:center;justify-content:center;font-family:Unbounded;font-weight:600;font-size:13px;color:var(--ink-soft);flex:0 0 auto}
+.acc .head .meta{flex:1;min-width:0}
+.acc .head .meta .nm{font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc .head .meta .art{font-size:13px;color:var(--ink-soft);margin-top:3px}
+.acc .head .chev{font-size:24px;color:var(--ink-soft);line-height:1;transition:transform .2s;flex:0 0 auto}
+.acc.open .head .chev{transform:rotate(90deg);color:var(--ink)}
+.acc .inner{border-top:1px solid var(--line-soft);padding:4px 15px 12px}
+.acc .crow{display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid var(--line-soft)}
+.acc .crow:last-child{border-bottom:none}
+.acc .crow .cinfo{flex:1;min-width:0}
+.acc .crow .cinfo .ct{font-weight:600;font-size:16px}
+.acc .crow .cinfo .cs{font-size:13px;color:var(--ink-soft);margin-top:3px}
+.qin{width:96px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px 11px;text-align:right;font-size:17px;font-weight:600;outline:none}
+.qin:focus{border-color:var(--ink)}
+.addq{flex:0 0 auto;border:none;background:var(--ink);color:#fbfaf7;border-radius:10px;width:46px;height:46px;font-size:22px;font-weight:600}
+.acc .invbox{padding:6px 0 2px}
+.iconbtn{border:1px solid var(--line);background:var(--card);border-radius:10px;width:42px;height:42px;display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--ink-soft)}
+
+.admin-only{display:block}
+body.role-user .admin-only{display:none}
+
+.nav{position:fixed;bottom:0;left:0;right:0;z-index:40;background:rgba(243,241,236,.92);backdrop-filter:blur(12px);border-top:1px solid var(--line);display:flex;max-width:520px;margin:0 auto;padding:7px 4px 9px}
+.nav button{flex:1;border:none;background:transparent;display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px 2px;color:var(--ink-soft);font-size:11.5px;font-weight:600}
+.nav button .ic{font-size:22px;line-height:1}
+.nav button.on{color:var(--ink)}
+
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fbfaf7;padding:13px 20px;border-radius:12px;font-size:15px;font-weight:500;opacity:0;transition:.25s;z-index:60;max-width:90%;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+.back{display:inline-flex;align-items:center;gap:6px;background:none;border:none;color:var(--ink-soft);font-size:15px;font-weight:600;padding:0;margin-bottom:14px}
+
+.importbtn{display:flex;gap:10px;margin-bottom:14px}
+.importbtn .btn{margin:0}
+.fileinput{position:absolute;width:0;height:0;opacity:0;pointer-events:none}
+</style>
+</head>
+<body class="role-admin">
+
+<div class="top">
+  <div class="brand">ARNO<small>Складской учёт</small></div>
+  <button class="role" id="roleBtn"><span class="dot"></span><span id="roleTxt">Админ · <b>Андрей</b></span></button>
+</div>
+<div id="pendingBar" onclick="flushPending()" style="display:none;align-items:center;justify-content:center;gap:6px;background:#c0392b;color:#fff;padding:9px 12px;font-size:13px;font-weight:600;cursor:pointer">
+  <span>0 не отправлено</span>&nbsp;· нажмите, чтобы отправить сейчас
+</div>
+
+<div class="wrap">
+
+  <section class="screen on" id="s-home">
+    <h1 class="title">Склад ARNO</h1>
+    <p class="sub">Готовая продукция, комплектующие и операции производства</p>
+    <div class="kpis" id="homeKpis"></div>
+    <div class="qa">
+      <button onclick="go('pack')"><span class="ic">📦</span><span class="t">Фасовка</span><span class="d">Расфасовал → на склад</span></button>
+      <button class="ghost" onclick="go('recv')"><span class="ic">📥</span><span class="t">Приёмка</span><span class="d">Пришли комплектующие</span></button>
+      <button class="ghost" onclick="go('ship')"><span class="ic">🚚</span><span class="t">Поставка</span><span class="d">Списать на отправку</span></button>
+      <button class="ghost" onclick="go('inv')"><span class="ic">🔢</span><span class="t">Инвентаризация</span><span class="d">Пересчёт остатка</span></button>
+    </div>
+    <div class="sec"><h2>Ниже минимума</h2><span class="cnt" id="lowCnt"></span></div>
+    <div id="lowList"></div>
+  </section>
+
+  <section class="screen" id="s-cat">
+    <h1 class="title">Каталог</h1>
+    <p class="sub">Карточка продукта: остаток, сколько соберёшь, что ограничивает</p>
+    <input class="search" id="catSearch" placeholder="Поиск по названию или артикулу" oninput="renderCatalog()">
+    <div class="seg rangetabs" id="catTabs"></div>
+    <div class="listcount" id="catCount"></div>
+    <div id="catList"></div>
+  </section>
+
+  <section class="screen" id="s-prod">
+    <button class="back" onclick="go('cat')">← Каталог</button>
+    <div id="prodBody"></div>
+  </section>
+
+  <section class="screen" id="s-comp">
+    <button class="back" id="compBack" onclick="go('stock')">← Назад</button>
+    <div id="compBody"></div>
+  </section>
+
+  <section class="screen" id="s-stock">
+    <h1 class="title">Склады</h1>
+    <p class="sub">Остатки можно править вручную — вписать факт, поправить число</p>
+    <div class="seg">
+      <button id="seg-raw" onclick="setStock('raw')">Сырьё</button>
+      <button id="seg-comp" class="on" onclick="setStock('comp')">Комплектующие</button>
+      <button id="seg-fin" onclick="setStock('fin')">Готовая</button>
+    </div>
+    <div id="stockBody"></div>
+  </section>
+
+  <section class="screen" id="s-pack">
+    <button class="back" onclick="go('home')">← Главная</button>
+    <h1 class="title">Фасовка</h1>
+    <p class="sub">Списывает комплектующие и добавляет готовую продукцию на склад</p>
+    <input class="search" id="packSearch" placeholder="Поиск продукта или артикула" oninput="renderPackList()">
+    <div class="seg rangetabs" id="packTabs"></div>
+    <div class="listcount" id="packCount"></div>
+    <div id="packList"></div>
+    <div id="packForm"></div>
+  </section>
+
+  <section class="screen" id="s-recv">
+    <button class="back" onclick="go('home')">← Главная</button>
+    <h1 class="title">Приёмка</h1>
+    <p class="sub">Открой артикул — внутри тара, крышка, коробка. Впиши, сколько пришло</p>
+    <input class="search" id="recvSearch" placeholder="Поиск по названию или артикулу" oninput="renderRecv()">
+    <div class="seg rangetabs" id="recvTabs"></div>
+    <div class="listcount" id="recvCount"></div>
+    <div id="recvList"></div>
+  </section>
+
+  <section class="screen" id="s-ship">
+    <button class="back" onclick="go('home')">← Главная</button>
+    <h1 class="title">Поставка</h1>
+    <p class="sub">Собери список — тапни продукты или импортируй Excel. Спишется после подтверждения</p>
+
+    <div class="importbtn">
+      <button class="btn sec" onclick="document.getElementById('xlsxFile').click()">📄 Импорт Excel</button>
+      <button class="btn sec" onclick="togglePaste()">✍️ Вставить списком</button>
+    </div>
+    <input type="file" id="xlsxFile" class="fileinput" accept=".xlsx,.xls" onchange="importXlsx(this)">
+
+    <div id="pasteBox" style="display:none">
+      <div class="field">
+        <label>Артикул и количество — по строке</label>
+        <textarea id="shipText" placeholder="AR-190 200&#10;AR-35 150&#10;AR-180 90"></textarea>
+      </div>
+      <button class="btn sec" onclick="parsePaste()" style="margin-bottom:14px">Добавить в список</button>
+    </div>
+
+    <input class="search" id="shipSearch" placeholder="Поиск продукта для добавления" oninput="renderShipList()">
+    <div class="seg rangetabs" id="shipTabs"></div>
+    <div class="listcount" id="shipCount"></div>
+    <div id="shipList"></div>
+
+    <div id="shipCart"></div>
+  </section>
+
+  <section class="screen" id="s-inv">
+    <button class="back" onclick="go('home')">← Главная</button>
+    <h1 class="title">Инвентаризация</h1>
+    <p class="sub">Открой артикул — впиши фактический остаток, система покажет расхождение</p>
+    <input class="search" id="invSearch" placeholder="Поиск по названию или артикулу" oninput="renderInv()">
+    <div class="seg rangetabs" id="invTabs"></div>
+    <div class="listcount" id="invCount"></div>
+    <div id="invList"></div>
+  </section>
+
+  <section class="screen" id="s-log">
+    <h1 class="title">Журнал</h1>
+    <p class="sub">Все операции: кто, что и когда. Пишется автоматически</p>
+    <div id="logBody"></div>
+  </section>
+
+</div>
+
+<div class="nav">
+  <button id="n-home" class="on" onclick="go('home')"><span class="ic">⬢</span>Главная</button>
+  <button id="n-cat" onclick="go('cat')"><span class="ic">▦</span>Каталог</button>
+  <button id="n-stock" onclick="go('stock')"><span class="ic">▤</span>Склады</button>
+  <button id="n-log" onclick="go('log')"><span class="ic">≣</span>Журнал</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+try{ if(window.Telegram&&Telegram.WebApp){ Telegram.WebApp.ready(); Telegram.WebApp.expand(); } }catch(e){}
+
+function c(article,type,name,stock,min,parent,general){return {article,type,name,stock:stock||0,min:min||0,parent:parent||null,general:!!general,photo:null};}
+function p(article,name,finished,bom){return {article,name,finished:(finished==null?null:finished),bom:bom||[],photo:null};}
+
+let components = [
+  c('AR-31-1','Тара','Тоник омолаживающий',5650,1500,'AR-31'),
+  c('AR-31-2','Крышка','Тоник омолаживающий',4986,1500,'AR-31'),
+  c('AR-31-3','Коробка','Тоник омолаживающий',5000,1500,'AR-31'),
+  c('AR-35-1','Тара','Тоник увлажняющий',5231,1500,'AR-35'),
+  c('AR-35-2','Крышка','Тоник увлажняющий',4896,1500,'AR-35'),
+  c('AR-35-3','Коробка','Тоник увлажняющий',5000,1500,'AR-35'),
+  c('AR-34-1','Тара','Тоник балансирующий',1650,1000,'AR-34'),
+  c('AR-34-2','Крышка','Тоник балансирующий',2110,1000,'AR-34'),
+  c('AR-34-3','Коробка','Тоник балансирующий',1800,1000,'AR-34'),
+  c('AR-53-1','Тара','Мицеллярная вода',2888,1000,'AR-53'),
+  c('AR-53-2','Крышка','Мицеллярная вода',3188,1000,'AR-53'),
+  c('AR-53-3','Коробка','Мицеллярная вода',4000,1000,'AR-53'),
+  c('AR-177-1','Тара','Универсальный крем',1456,1000,'AR-177'),
+  c('AR-177-3','Коробка','Универсальный крем',1800,1000,'AR-177'),
+  c('AR-97-1','Тара','Крем балансирующий',2456,1000,'AR-97'),
+  c('AR-97-3','Коробка','Крем балансирующий',1050,1000,'AR-97'),
+  c('AR-92-1','Тара','Сыворотка балансирующая',100,500,'AR-92'),
+  c('AR-92-3','Коробка','Сыворотка балансирующая',350,500,'AR-92'),
+  c('AR-219-1','Тара','Крем-сыворотка витамин С',2500,1000,'AR-219'),
+  c('AR-219-3','Коробка','Крем-сыворотка витамин С',2510,1000,'AR-219'),
+  c('AR-220-1','Тара','Крем-сыворотка ретинол',3845,1500,'AR-220'),
+  c('AR-220-3','Коробка','Крем-сыворотка ретинол',5520,1500,'AR-220'),
+  c('AR-221-1','Тара','Крем-сыворотка ПДРН',3900,1500,'AR-221'),
+  c('AR-221-3','Коробка','Крем-сыворотка ПДРН',3900,1500,'AR-221'),
+  c('AR-222-1','Тара','Ночной крем',3600,1500,'AR-222'),
+  c('AR-222-3','Коробка','Ночной крем',3170,1500,'AR-222'),
+  c('AR-190-1','Тара','Сыворотка для век и лица',0,0,'AR-190'),
+  c('AR-190-3','Коробка','Сыворотка для век и лица',2550,1000,'AR-190'),
+  c('AR-176-1','Тара','Лимфодренажная сыворотка',2987,1000,'AR-176'),
+  c('AR-176-2','Крышка','Лимфодренажная сыворотка',900,1000,'AR-176'),
+  c('AR-176-3','Коробка','Лимфодренажная сыворотка',3000,1000,'AR-176'),
+  c('AR-216-1','Тара','Гидрофильное масло',3170,1500,'AR-216'),
+  c('AR-216-3','Коробка','Гидрофильное масло',3120,1500,'AR-216'),
+  c('AR-218-1','Тара','Спрей термозащита',3180,1500,'AR-218'),
+  c('AR-218-2','Крышка','Спрей термозащита',3666,1500,'AR-218'),
+  c('AR-218-3','Коробка','Спрей термозащита',3320,1500,'AR-218'),
+  c('SPIK-1','Тара','Крем со спикулами',5200,1500,'SPIK'),
+  c('SPIK-3','Коробка','Крем со спикулами',4800,1500,'SPIK'),
+  c('GEN-T2','Крышка','Старая крышка тоник синий/красный',222,0,null,true),
+  c('GEN-B2','Крышка','Общая крышка крем/сыв баланс',3360,1000,null,true),
+  c('GEN-D','Дозатор','Общий дозатор 30–50 мл',18850,3000,null,true),
+];
+
+let products = [
+  p('AR-31','Тоник омолаживающий',128,['AR-31-1','AR-31-2','AR-31-3']),
+  p('AR-34','Тоник балансирующий',820,['AR-34-1','AR-34-2','AR-34-3']),
+  p('AR-35','Тоник увлажняющий',323,['AR-35-1','AR-35-2','AR-35-3']),
+  p('AR-42','Пенка для умывания',142,[]),
+  p('AR-51','Гель для умывания',86,[]),
+  p('AR-53','Мицеллярная вода',400,['AR-53-1','AR-53-2','AR-53-3']),
+  p('AR-81','Шампунь для волос',758,[]),
+  p('AR-92','Балансирующая сыворотка',3041,['AR-92-1','AR-92-3','GEN-B2']),
+  p('AR-97','Балансирующий крем',null,['AR-97-1','AR-97-3','GEN-B2']),
+  p('AR-130','Скраб для тела клубничное мохито',null,[]),
+  p('AR-131','Скраб для тела кокосовое мороженое',null,[]),
+  p('AR-173','Крем-баттер для тела',null,[]),
+  p('AR-176','Лимфодренажная сыворотка для век',476,['AR-176-1','AR-176-2','AR-176-3']),
+  p('AR-177','Универсальный крем для лица',754,['AR-177-1','AR-177-3']),
+  p('AR-180','Шоколадная маска',674,[]),
+  p('AR-182','Бальзам-маска для волос',null,[]),
+  p('AR-184','Молочко для тела',206,[]),
+  p('AR-186','Увлажняющий крем для лица',1266,[]),
+  p('AR-187','Увлажняющий крем для век',49,[]),
+  p('AR-190','Сыворотка для век и лица',1274,['AR-190-3']),
+  p('AR-192','Гель для укладки бровей',389,[]),
+  p('AR-193','Сыворотка для роста ресниц',null,[]),
+  p('AR-194','Крем СПФ',null,[]),
+  p('AR-195','Увлажняющая маска',73,[]),
+  p('AR-196','Очищающая маска',179,[]),
+  p('AR-197','Лимфодренажная маска',null,[]),
+  p('AR-198','Бальзам для губ кофе',null,[]),
+  p('AR-199','Бальзам для губ ягоды',null,[]),
+  p('AR-200','Маска тканевая увлажняющая',2700,[]),
+  p('AR-201','Маска тканевая омолаживающая',2400,[]),
+  p('AR-202','Маска тканевая противовоспалительная',2400,[]),
+  p('AR-203','Сыворотка для роста волос',null,[]),
+  p('AR-204','Омолаживающая сыворотка для век',756,[]),
+  p('AR-205','Омолаживающая сыворотка для лица',453,[]),
+  p('AR-206','Маска тканевая с витамином С',2664,[]),
+  p('AR-207','Омолаживающий крем для лица',37,[]),
+  p('AR-208','Противовоспалительная маска',null,[]),
+  p('AR-209','Роликовый дезодорант',2480,[]),
+  p('AR-210','Гиалуроновые патчи',1944,[]),
+  p('AR-211','Коллагеновые патчи',2232,[]),
+  p('AR-212','Шампунь + бальзам-маска, набор',null,[]),
+  p('AR-213','Маска тканевая Розовое золото',548,[]),
+  p('AR-214','Лимфодренажная сыворотка, набор 2шт',null,[]),
+  p('AR-215','Энзимная пудра',3420,[]),
+  p('AR-216','Гидрофильное масло',952,['AR-216-1','AR-216-3']),
+  p('AR-217','Набор дезодорантов 2шт',null,[]),
+  p('AR-218','Спрей термозащита',null,['AR-218-1','AR-218-2','AR-218-3']),
+  p('AR-219','Крем-сыворотка с витамином С',1178,['AR-219-1','AR-219-3']),
+  p('AR-220','Крем-сыворотка с ретинолом',439,['AR-220-1','AR-220-3']),
+  p('AR-221','Крем-сыворотка с ПДРН',384,['AR-221-1','AR-221-3']),
+  p('AR-222','Ночной крем',910,['AR-222-1','AR-222-3']),
+  p('SPIK','Крем со спикулами (артикул позже)',null,['SPIK-1','SPIK-3']),
+];
+
+let log = [];
+let user = {name:'Андрей', role:'admin'};
+let state = {catRange:'all', packRange:'all', shipRange:'all', recvRange:'all', invRange:'all', finSort:'qtyD'};
+let supplyCart = [];
+let openRecv = new Set();
+let openInv = new Set();
+
+const $=id=>document.getElementById(id);
+const fmt=n=>n==null?'—':n.toLocaleString('ru-RU');
+function comp(a){return components.find(x=>x.article===a);}
+function prod(a){return products.find(x=>x.article===a);}
+function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),2600);}
+function now(){return new Date().toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});}
+function logOp(kind,text){log.unshift({kind,text,who:user.name,when:now()});}
+function artNum(a){const n=parseInt(String(a).replace(/\D/g,''));return isNaN(n)?null:n;}
+function inRangeNum(n,range){if(range==='all')return true;if(n==null)return false;
+  if(range==='0')return n<=99; if(range==='1')return n>=100&&n<=199; if(range==='2')return n>=200&&n<=299; return true;}
+function inRange(a,range){return inRangeNum(artNum(a),range);}
+
+function buildable(pr){
+  if(!pr.bom||!pr.bom.length) return {units:null,limiter:null,rows:[]};
+  let min=Infinity,limiter=null,rows=[];
+  pr.bom.forEach(a=>{const cc=comp(a); if(!cc)return; const can=Math.floor(cc.stock); rows.push({c:cc,can});
+    if(can<min){min=can;limiter=cc.article;}});
+  return {units:isFinite(min)?min:0,limiter,rows};
+}
+
+function tabsHTML(scope){
+  const opts=[['all','Все'],['0','0–99'],['1','100–199'],['2','200–299']];
+  const cur=state[scope+'Range'];
+  return opts.map(o=>`<button class="${o[0]===cur?'on':''}" onclick="setRange('${scope}','${o[0]}')">${o[1]}</button>`).join('');
+}
+function setRange(scope,r){state[scope+'Range']=r;
+  ({cat:renderCatalog,pack:renderPackList,ship:renderShipList,recv:renderRecv,inv:renderInv}[scope])();}
+
+const navMap={home:'n-home',cat:'n-cat',stock:'n-stock',log:'n-log'};
+function go(s){
+  document.querySelectorAll('.screen').forEach(x=>x.classList.remove('on'));
+  $('s-'+s).classList.add('on');
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('on'));
+  if(navMap[s]) $(navMap[s]).classList.add('on');
+  else if(s==='prod'||s==='cat') $('n-cat').classList.add('on');
+  else if(s==='comp') $('n-stock').classList.add('on');
+  else $('n-home').classList.add('on');
+  window.scrollTo(0,0);
+  if(s==='home')renderHome();
+  if(s==='cat')renderCatalog();
+  if(s==='stock')renderStock();
+  if(s==='log')renderLog();
+  if(s==='pack'){$('packSearch').value='';packSel=null;$('packForm').innerHTML='';renderPackList();}
+  if(s==='recv'){$('recvSearch').value='';openRecv.clear();renderRecv();}
+  if(s==='inv'){$('invSearch').value='';openInv.clear();renderInv();}
+  if(s==='ship'){$('shipSearch').value='';renderShipList();renderShipCart();}
+}
+
+function showUserBadge(){
+  const n=(user.name||'').trim();
+  $('roleTxt').innerHTML = n ? `<b>${n}</b>` : 'Гость';
+}
+$('roleBtn').onclick=()=>{ showUserBadge(); };
+
+function renderHome(){
+  const finTotal = products.reduce((s,p)=>s+(p.finished||0),0);
+  const lows = components.filter(c=>c.min>0 && c.stock<c.min);
+  $('homeKpis').innerHTML = `
+    <div class="kpi"><div class="n mono">${fmt(finTotal)}</div><div class="l">готовой продукции, шт</div></div>
+    <div class="kpi"><div class="n mono">${components.length}</div><div class="l">позиций комплектующих</div></div>
+    <div class="kpi ${lows.length?'alert':''}"><div class="n mono">${lows.length}</div><div class="l">ниже минимума</div></div>`;
+  $('lowCnt').textContent = lows.length?(lows.length+' поз.'):'всё в норме';
+  $('lowList').innerHTML = lows.length ? lows.map(rowComp).join('') : `<div class="empty">Запасов достаточно по всем позициям</div>`;
+}
+
+function rowProd(pr){
+  const b=buildable(pr);
+  const th = pr.photo?`<img src="${pr.photo}">`:String(artNum(pr.article)||'•');
+  let badge = b.units!=null ? `<span class="tag">соберёшь ${fmt(b.units)}</span>` : '';
+  return `<div class="row" onclick="openProd('${pr.article}')">
+    <div class="thumb">${th}</div>
+    <div class="meta"><div class="nm">${pr.name}</div><div class="art">${pr.article} · готово ${fmt(pr.finished)} шт</div></div>
+    <div class="qty">${badge}</div></div>`;
+}
+function renderCatalog(){
+  $('catTabs').innerHTML=tabsHTML('cat');
+  const q=($('catSearch').value||'').toLowerCase().trim();
+  const list=products.filter(p=>inRange(p.article,state.catRange) && (!q||p.name.toLowerCase().includes(q)||p.article.toLowerCase().includes(q)));
+  $('catCount').textContent=`${list.length} продуктов`;
+  $('catList').innerHTML = list.length?list.map(rowProd).join(''):`<div class="empty">Ничего не найдено</div>`;
+}
+
+function openComp(a){go('comp');renderComp(a);}
+function renderComp(a){
+  const c=comp(a); if(!c)return;
+  const ph = c.photo?`<img src="${c.photo}">`:`<span>${c.type}</span>`;
+  const usedIn = products.filter(p=>p.bom.includes(a));
+  const usedHtml = usedIn.length
+    ? usedIn.map(p=>`<div class="row" onclick="openProd('${p.article}')">
+        <div class="thumb">${artNum(p.article)||'•'}</div>
+        <div class="meta"><div class="nm">${p.name}</div><div class="art">${p.article}</div></div>
+        <div class="qty"><div class="num mono">${fmt(p.finished)}</div><div class="u">готово</div></div></div>`).join('')
+    : `<div class="hint">Пока не привязано ни к одному продукту.</div>`;
+  const parentLine = c.parent
+    ? `<div class="hint" style="margin-top:2px">Относится к продукту <b>${(prod(c.parent)||{}).name||c.parent}</b> · ${c.parent}</div>`
+    : `<div class="hint" style="margin-top:2px">Общее комплектующее — используется в нескольких продуктах</div>`;
+  $('compBody').innerHTML=`
+    <div class="pcard">
+      <div class="ph">${ph}
+        <button class="add-ph admin-only" onclick="setPhoto('comp','${c.article}')">Фото по ссылке</button></div>
+      <div class="body">
+        <div class="art">${c.article}${c.general?' · общее':''}</div>
+        <h3>${c.type} · ${c.name}</h3>
+        ${parentLine}
+        <div class="big">
+          <div class="box ${c.stock<=0?'limit':''}"><div class="n mono">${fmt(c.stock)}</div><div class="l">на складе, шт</div></div>
+          <div class="box"><div class="n mono">${fmt(c.min)}</div><div class="l">минимум, шт ${c.min>0&&c.stock<c.min?'· ниже!':''}</div></div>
+        </div>
+      </div>
+    </div>
+    <div class="admin-only">
+      <div class="field"><label>Изменить остаток на складе</label>
+        <div class="editline"><input id="cstk" type="number" value="${c.stock}" min="0">
+          <button class="btn" style="flex:1" onclick="saveComp('${c.article}')">Сохранить</button></div>
+      </div>
+      <div class="field"><label>Минимальный остаток (порог уведомления)</label>
+        <div class="editline"><input id="cmin" type="number" value="${c.min}" min="0">
+          <button class="btn sec" style="flex:1" onclick="saveCompMin('${c.article}')">Сохранить мин.</button></div>
+      </div>
+      <button class="btn" style="background:#c0392b;width:100%;margin-top:2px" onclick="askDeleteComp('${c.article}')">Удалить со склада</button>
+    </div>
+    <div class="sec"><h2>Используется в продуктах</h2><span class="cnt">${usedIn.length}</span></div>
+    ${usedHtml}`;
+}
+function saveComp(a){const c=comp(a);const v=Math.max(0,parseInt($('cstk').value)||0);const old=c.stock;c.stock=v;logOp('edit',`${c.type} ${c.name} (${c.article}): ${fmt(old)} → ${fmt(v)}`);syncOp('/edit-stock',{kind:'component', article:a, qty:v});toast('Остаток сохранён');renderComp(a);renderHome();}
+function saveCompMin(a){const c=comp(a);const v=Math.max(0,parseInt($('cmin').value)||0);c.min=v;logOp('edit',`${c.type} ${c.name} (${c.article}): минимум → ${fmt(v)}`);syncOp('/set-min',{article:a, qty:v});toast('Минимум обновлён');renderComp(a);renderHome();}
+
+function openProd(a){go('prod');renderProd(a);}
+function renderProd(a){
+  const pr=prod(a); if(!pr)return;
+  const b=buildable(pr);
+  const ph = pr.photo?`<img src="${pr.photo}">`:`<span>${pr.article}</span>`;
+  let limitBox = b.units!=null
+    ? `<div class="box ${b.units<=0?'limit':''}"><div class="n mono">${fmt(b.units)}</div><div class="l">можно собрать сейчас</div></div>`
+    : `<div class="box"><div class="n mono">—</div><div class="l">состав не задан</div></div>`;
+  let comps = b.rows.length ? b.rows.map(r=>{
+    const isLim = r.c.article===b.limiter;
+    const pct = r.c.min>0? Math.min(100, Math.round(r.c.stock/Math.max(r.c.min*2,r.c.stock||1)*100)) : (r.c.stock>0?100:0);
+    return `<div class="comp ${isLim?'limit':''}">
+      <div class="top-l"><span>${r.c.type} · ${r.c.article}${r.c.general?' (общее)':''}</span>
+        <span class="r"><b>${fmt(r.c.stock)}</b> шт</span></div>
+      <div class="bar"><i style="width:${pct}%"></i></div>
+      ${isLim?`<div class="miss">Ограничивает сборку — кончится первым</div>`:''}</div>`;
+  }).join('') : `<div class="hint">У этого продукта пока нет привязанных комплектующих.</div>`;
+
+  $('prodBody').innerHTML=`
+    <div class="pcard">
+      <div class="ph">${ph}
+        <button class="add-ph admin-only" onclick="setPhoto('prod','${pr.article}')">Фото по ссылке</button></div>
+      <div class="body">
+        <div class="art">${pr.article}</div>
+        <h3>${pr.name}</h3>
+        <div class="big">
+          <div class="box"><div class="n mono">${fmt(pr.finished)}</div><div class="l">готового на складе, шт</div></div>
+          ${limitBox}
+        </div>
+        ${comps}
+      </div>
+    </div>
+    <div class="admin-only">
+      <div class="field"><label>Изменить остаток готовой продукции</label>
+        <div class="editline"><input id="pfin" type="number" value="${pr.finished||0}" min="0">
+          <button class="btn" style="flex:1" onclick="saveFin('${pr.article}')">Сохранить</button></div>
+        <div class="hint">Ручная правка — например, после пересчёта или брака.</div>
+      </div>
+      <button class="btn" style="background:#c0392b;width:100%;margin-top:2px" onclick="askDeleteProd('${pr.article}')">Удалить артикул со склада</button>
+    </div>`;
+}
+function saveFin(a){const pr=prod(a);const v=Math.max(0,parseInt($('pfin').value)||0);const old=pr.finished||0;pr.finished=v;logOp('edit',`${pr.name}: готовое ${fmt(old)} → ${fmt(v)}`);syncOp('/edit-stock',{kind:'product', article:a, qty:v});toast('Остаток сохранён');renderProd(a);}
+function setPhoto(kind,a){
+  const url=prompt('Вставь ссылку на фото (например, с карточки WB). Файлы не грузим — только ссылка.');
+  if(url===null)return;
+  if(kind==='prod'){prod(a).photo=url.trim()||null;renderProd(a);}
+  else {comp(a).photo=url.trim()||null;renderStock();}
+  toast('Фото обновлено');
+}
+
+let stockTab='comp';
+function setStock(t){stockTab=t;['raw','comp','fin'].forEach(x=>$('seg-'+x).classList.toggle('on',x===t));renderStock();}
+function tagFor(c){if(c.stock<=0)return '<span class="tag zero">ноль</span>';if(c.min>0&&c.stock<c.min)return '<span class="tag low">ниже мин</span>';return '';}
+function rowComp(c){
+  const th=c.photo?`<img src="${c.photo}">`:c.type[0];
+  return `<div class="row" onclick="openComp('${c.article}')">
+    <div class="thumb">${th}</div>
+    <div class="meta"><div class="nm">${c.type} · ${c.name}</div><div class="art">${c.article}${c.general?' · общее':''} · мин ${fmt(c.min)} ${tagFor(c)}</div></div>
+    <div class="qty"><div class="num mono">${fmt(c.stock)}</div><div class="u">шт</div></div></div>`;
+}
+function renderStock(){
+  const el=$('stockBody');
+  if(stockTab==='raw'){
+    el.innerHTML=`<div class="stub"><div class="ic">🧪</div><h3>Склад сырья — скоро</h3>
+      <p>Заказ и остаток сырья, планирование варки. Заложено в систему, включим после первой рабочей версии.</p></div>`;
+    return;
+  }
+  if(stockTab==='fin'){
+    const opts=[['qtyD','Кол-во ↓'],['qtyA','Кол-во ↑'],['numA','Арт. ↑'],['numD','Арт. ↓']];
+    const ctrl=`<div class="seg" style="margin-bottom:14px">${opts.map(o=>`<button class="${state.finSort===o[0]?'on':''}" onclick="setFinSort('${o[0]}')">${o[1]}</button>`).join('')}</div>`;
+    const list=[...products].sort((a,b)=>{
+      const av=a.finished, bv=b.finished;
+      if(state.finSort==='qtyD'){if(av==null)return 1;if(bv==null)return -1;return bv-av;}
+      if(state.finSort==='qtyA'){if(av==null)return 1;if(bv==null)return -1;return av-bv;}
+      if(state.finSort==='numA')return (artNum(a.article)||0)-(artNum(b.article)||0);
+      if(state.finSort==='numD')return (artNum(b.article)||0)-(artNum(a.article)||0);
+      return 0;
+    });
+    el.innerHTML = addFinFormHTML() + ctrl + list.map(pr=>{
+      const th=pr.photo?`<img src="${pr.photo}">`:String(artNum(pr.article)||'•');
+      return `<div class="row" onclick="openProd('${pr.article}')">
+        <div class="thumb">${th}</div>
+        <div class="meta"><div class="nm">${pr.name}</div><div class="art">${pr.article}</div></div>
+        <div class="qty"><div class="num mono">${fmt(pr.finished)}</div><div class="u">шт</div></div></div>`;
+    }).join('');
+    return;
+  }
+  const admin = user.role==='admin';
+  el.innerHTML = addCompFormHTML() + components.map((c,i)=>{
+    const th=c.photo?`<img src="${c.photo}">`:c.type[0];
+    return `<div class="row">
+      <div class="thumb">${th}</div>
+      <div class="meta"><div class="nm">${c.type} · ${c.name}</div><div class="art">${c.article}${c.general?' · общее':''} · мин ${fmt(c.min)} ${tagFor(c)}</div></div>
+      ${admin
+        ? `<div class="editline"><input type="number" min="0" value="${c.stock}" onchange="setStockVal(${i},this.value)"></div>`
+        : `<div class="qty"><div class="num mono">${fmt(c.stock)}</div><div class="u">шт</div></div>`}
+    </div>`;
+  }).join('');
+}
+function setStockVal(i,v){const c=components[i];const nv=Math.max(0,parseInt(v)||0);const old=c.stock;c.stock=nv;logOp('edit',`${c.type} ${c.name} (${c.article}): ${fmt(old)} → ${fmt(nv)}`);syncOp('/edit-stock',{kind:'component', article:c.article, qty:nv});toast('Остаток обновлён');renderHome();}
+function setFinSort(s){state.finSort=s;renderStock();}
+
+// ===== добавление / удаление артикулов =====
+let addFinOpen=false, addCompOpen=false;
+function toggleAddFin(){ addFinOpen=!addFinOpen; addCompOpen=false; renderStock(); }
+function toggleAddComp(){ addCompOpen=!addCompOpen; addFinOpen=false; renderStock(); }
+
+// полностью пересобрать списки с сервера (нужно, когда меняется состав артикулов)
+async function reloadFull(){
+  try{
+    const st = await apiGet('/state');
+    if(Array.isArray(st.products)) products = st.products.map(p=>({article:p.article,name:p.name,finished:(p.finished_qty==null?null:p.finished_qty),bom:Array.isArray(p.bom)?p.bom:[],photo:p.photo_url||null}));
+    if(Array.isArray(st.components)) components = st.components.map(c=>({article:c.article,type:c.type,name:c.name,stock:c.stock,min:c.min_qty||0,parent:c.parent||null,general:!!c.is_general,photo:c.photo_url||null}));
+  }catch(e){}
+}
+
+function addFinFormHTML(){
+  if(!addFinOpen) return `<button class="btn sec" style="margin-bottom:14px" onclick="toggleAddFin()">＋ Добавить артикул</button>`;
+  return `<div style="background:#fff;border:1px solid #e7e3da;border-radius:14px;padding:14px;margin-bottom:14px">
+    <div class="field"><label>Артикул</label><input id="afArt" placeholder="например, AR-200"></div>
+    <div class="field"><label>Название</label><input id="afName" placeholder="например, Крем для рук"></div>
+    <div class="field"><label>Остаток готового, шт</label><input id="afQty" type="number" min="0" value="0"></div>
+    <div class="editline"><button class="btn" style="flex:1" onclick="addFinSubmit()">Добавить</button>
+      <button class="btn sec" style="flex:1" onclick="toggleAddFin()">Отмена</button></div></div>`;
+}
+function addCompFormHTML(){
+  if(!addCompOpen) return `<button class="btn sec" style="margin-bottom:14px" onclick="toggleAddComp()">＋ Добавить комплектующее</button>`;
+  const opts = ['<option value="">— общее (не привязано) —</option>'].concat(products.map(p=>`<option value="${p.article}">${p.article} · ${p.name}</option>`)).join('');
+  return `<div style="background:#fff;border:1px solid #e7e3da;border-radius:14px;padding:14px;margin-bottom:14px">
+    <div class="field"><label>Артикул</label><input id="acArt" placeholder="например, AR-200-1"></div>
+    <div class="field"><label>Тип</label><input id="acType" placeholder="Тара / Крышка / Коробка / Дозатор"></div>
+    <div class="field"><label>Название</label><input id="acName" placeholder="например, Флакон 50 мл"></div>
+    <div class="editline">
+      <div class="field" style="flex:1"><label>Остаток, шт</label><input id="acStock" type="number" min="0" value="0"></div>
+      <div class="field" style="flex:1"><label>Минимум, шт</label><input id="acMin" type="number" min="0" value="0"></div></div>
+    <div class="field"><label>Привязка к продукту (необязательно)</label>
+      <select id="acParent" style="width:100%;padding:12px;border:1px solid #d8d3c8;border-radius:10px;font:inherit">${opts}</select></div>
+    <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:14px"><input id="acGen" type="checkbox"> Общее (используется в нескольких продуктах)</label>
+    <div class="editline"><button class="btn" style="flex:1" onclick="addCompSubmit()">Добавить</button>
+      <button class="btn sec" style="flex:1" onclick="toggleAddComp()">Отмена</button></div></div>`;
+}
+
+function addFinSubmit(){
+  const art=($('afArt').value||'').trim(), name=($('afName').value||'').trim(), qty=Math.max(0,parseInt($('afQty').value)||0);
+  if(!art||!name){ toast('Впиши артикул и название'); return; }
+  if(prod(art)){ toast('Такой артикул уже есть'); return; }
+  if(!SERVER_ON){ products.push({article:art,name:name,finished:qty,bom:[],photo:null}); addFinOpen=false; toast('Добавлено'); renderStock(); return; }
+  apiPost('/product/add',{article:art,name:name,finished_qty:qty})
+    .then(res=>{ if(res&&res.ok===false){toast('⚠ '+(res.error||'не добавилось'));} else {toast('Артикул добавлен');} })
+    .catch(()=>toast('⚠ Нет связи — повторите'))
+    .finally(()=>reloadFull().then(()=>{addFinOpen=false;renderStock();renderHome();}));
+}
+function addCompSubmit(){
+  const art=($('acArt').value||'').trim(), type=($('acType').value||'').trim(), name=($('acName').value||'').trim();
+  const stock=Math.max(0,parseInt($('acStock').value)||0), min=Math.max(0,parseInt($('acMin').value)||0);
+  const parent=($('acParent').value||'').trim(), general=$('acGen').checked;
+  if(!art||!type||!name){ toast('Впиши артикул, тип и название'); return; }
+  if(comp(art)){ toast('Такой артикул уже есть'); return; }
+  if(!SERVER_ON){ components.push({article:art,type:type,name:name,stock:stock,min:min,parent:parent||null,general:general,photo:null}); addCompOpen=false; toast('Добавлено'); renderStock(); return; }
+  apiPost('/component/add',{article:art,type:type,name:name,stock:stock,min_qty:min,parent:parent||null,is_general:general})
+    .then(res=>{ if(res&&res.ok===false){toast('⚠ '+(res.error||'не добавилось'));} else {toast('Комплектующее добавлено');} })
+    .catch(()=>toast('⚠ Нет связи — повторите'))
+    .finally(()=>reloadFull().then(()=>{addCompOpen=false;renderStock();renderHome();}));
+}
+// подтверждение: в Telegram — родной диалог, иначе обычный confirm
+function askConfirm(msg, onYes){
+  try{ if(tg && tg.showConfirm){ tg.showConfirm(msg, ok=>{ if(ok) onYes(); }); return; } }catch(e){}
+  if(confirm(msg)) onYes();
+}
+
+function askDeleteProd(a){
+  const pr=prod(a); if(!pr)return;
+  askConfirm(`Удалить артикул «${pr.name}» (${a}) со склада? Он исчезнет из списков, но история в журнале сохранится. Вернуть можно, добавив снова с тем же артикулом.`, ()=>{
+    if(!SERVER_ON){ products=products.filter(p=>p.article!==a); toast('Удалено'); go('stock'); setStock('fin'); return; }
+    apiPost('/product/delete',{article:a})
+      .then(res=>{ if(res&&res.ok===false){toast('⚠ '+(res.error||'не удалилось'));} else {toast('Артикул удалён');} })
+      .catch(()=>toast('⚠ Нет связи — повторите'))
+      .finally(()=>reloadFull().then(()=>{go('stock');setStock('fin');renderHome();}));
+  });
+}
+function askDeleteComp(a){
+  const c=comp(a); if(!c)return;
+  askConfirm(`Удалить «${c.type} · ${c.name}» (${a}) со склада? Оно исчезнет из списков, но история в журнале сохранится. Вернуть можно, добавив снова с тем же артикулом.`, ()=>{
+    if(!SERVER_ON){ components=components.filter(x=>x.article!==a); toast('Удалено'); go('stock'); setStock('comp'); return; }
+    apiPost('/component/delete',{article:a})
+      .then(res=>{ if(res&&res.ok===false){toast('⚠ '+(res.error||'не удалилось'));} else {toast('Комплектующее удалено');} })
+      .catch(()=>toast('⚠ Нет связи — повторите'))
+      .finally(()=>reloadFull().then(()=>{go('stock');setStock('comp');renderHome();}));
+  });
+}
+
+let packSel=null;
+function renderPackList(){
+  $('packTabs').innerHTML=tabsHTML('pack');
+  const q=($('packSearch').value||'').toLowerCase().trim();
+  const list=products.filter(p=>p.bom.length && inRange(p.article,state.packRange) && (!q||p.name.toLowerCase().includes(q)||p.article.toLowerCase().includes(q)));
+  $('packCount').textContent=`${list.length} продуктов с составом`;
+  $('packList').innerHTML = list.length? list.map(pr=>{
+    const b=buildable(pr);const sel=pr.article===packSel?'sel':'';
+    return `<div class="row ${sel}" onclick="packChoose('${pr.article}')">
+      <div class="thumb">${String(artNum(pr.article)||'•')}</div>
+      <div class="meta"><div class="nm">${pr.name}</div><div class="art">${pr.article} · соберёшь ${fmt(b.units)}</div></div>
+      <div class="qty"><div class="num mono">${fmt(pr.finished)}</div><div class="u">готово</div></div></div>`;
+  }).join('') : `<div class="empty">Нет продуктов с составом в этом диапазоне</div>`;
+}
+function packChoose(a){packSel=a;renderPackList();renderPackForm();$('packForm').scrollIntoView({behavior:'smooth',block:'center'});}
+function renderPackForm(){
+  const pr=prod(packSel);const b=buildable(pr);
+  $('packForm').innerHTML=`
+    <div class="field" style="margin-top:18px"><label>${pr.name} — сколько расфасовал по факту, шт</label>
+      <input id="packQty" type="number" min="1" placeholder="например, 960" oninput="packCheck()"></div>
+    <div class="hint" style="margin:-6px 0 14px">Комплектующих хватает на <b>${fmt(b.units)}</b> шт. Списываем по факту, не ниже нуля.</div>
+    <div id="packNotice"></div>
+    <button class="btn" id="packBtn" onclick="doPack()" disabled>Провести фасовку</button>`;
+}
+function packCheck(){
+  const pr=prod(packSel);const b=buildable(pr);
+  const q=parseInt($('packQty').value)||0;
+  const btn=$('packBtn');const note=$('packNotice');
+  if(q<=0){btn.disabled=true;note.innerHTML='';return;}
+  if(q>b.units){
+    note.innerHTML=`<div class="notice warn">Хватает только на <b>${fmt(b.units)}</b> шт — ограничивает <b>${comp(b.limiter).type.toLowerCase()} ${comp(b.limiter).article}</b>. Расфасуем <b>${fmt(b.units)}</b>, остаток продукта решишь отдельно (пробники/хранение).</div>`;
+    btn.textContent=`Расфасовать ${fmt(b.units)} шт`;
+  }else{
+    note.innerHTML=`<div class="notice good">Спишется: ${pr.bom.map(a=>comp(a).type.toLowerCase()+' '+fmt(q)).join(', ')}. На склад готовой: <b>+${fmt(q)}</b>.</div>`;
+    btn.textContent='Провести фасовку';
+  }
+  btn.disabled=false;
+}
+function doPack(){
+  const pr=prod(packSel);const b=buildable(pr);
+  let q=Math.min(parseInt($('packQty').value)||0,b.units);
+  if(q<=0)return;
+  pr.bom.forEach(a=>{const cc=comp(a);cc.stock=Math.max(0,cc.stock-q);});
+  pr.finished=(pr.finished||0)+q;
+  logOp('pack',`Фасовка ${pr.name}: +${fmt(q)} готового, списаны комплектующие`);
+  syncOp('/pack',{article:pr.article, qty:q});
+  toast(`Расфасовано ${fmt(q)} шт ${pr.name}`);
+  go('home');
+}
+
+function recvGroups(){
+  const map={};
+  components.forEach(c=>{const key=c.parent||'GEN';(map[key]=map[key]||[]).push(c);});
+  const groups=Object.keys(map).map(key=>{
+    if(key==='GEN')return {key:'GEN',art:'Общие',title:'Общие комплектующие',num:null,comps:map[key]};
+    const pr=prod(key);return {key,art:key,title:pr?pr.name:key,num:artNum(key),comps:map[key]};
+  });
+  groups.sort((a,b)=>{if(a.num==null)return 1;if(b.num==null)return -1;return a.num-b.num;});
+  return groups;
+}
+function renderRecv(){
+  $('recvTabs').innerHTML=tabsHTML('recv');
+  const q=($('recvSearch').value||'').toLowerCase().trim();
+  const groups=recvGroups().filter(g=>{
+    if(!inRangeNum(g.num,state.recvRange))return false;
+    if(!q)return true;
+    return g.title.toLowerCase().includes(q)||g.art.toLowerCase().includes(q)||
+      g.comps.some(c=>c.article.toLowerCase().includes(q)||c.type.toLowerCase().includes(q)||c.name.toLowerCase().includes(q));
+  });
+  $('recvCount').textContent=`${groups.length} артикулов`;
+  if(!groups.length){$('recvList').innerHTML=`<div class="empty">Ничего не найдено в этом диапазоне</div>`;return;}
+  $('recvList').innerHTML=groups.map(g=>{
+    const open=openRecv.has(g.key);
+    const head=`<div class="head" onclick="toggleRecv('${g.key}')">
+      <div class="thumb">${g.num!=null?g.num:'∗'}</div>
+      <div class="meta"><div class="nm">${g.title}</div><div class="art">${g.art} · ${g.comps.length} комплектующих</div></div>
+      <div class="chev">›</div></div>`;
+    const inner=open?`<div class="inner">${g.comps.map(c=>`
+      <div class="crow">
+        <div class="cinfo"><div class="ct">${c.type}</div><div class="cs">${c.article} · сейчас ${fmt(c.stock)} шт</div></div>
+        <input class="qin" id="rq-${c.article}" type="number" min="1" placeholder="пришло" inputmode="numeric">
+        <button class="addq" onclick="recvAdd('${c.article}')">＋</button>
+      </div>`).join('')}</div>`:'';
+    return `<div class="acc ${open?'open':''}">${head}${inner}</div>`;
+  }).join('');
+}
+function toggleRecv(key){openRecv.has(key)?openRecv.delete(key):openRecv.add(key);renderRecv();}
+function recvAdd(a){
+  const c=comp(a);const inp=$('rq-'+a);const q=parseInt(inp&&inp.value)||0;
+  if(q<=0){toast('Введи количество');return;}
+  const old=c.stock;c.stock+=q;
+  logOp('recv',`Приёмка ${c.type} ${c.name} (${c.article}): +${fmt(q)} → ${fmt(c.stock)}`);
+  syncOp('/receive',{article:c.article, qty:q});
+  toast(`${c.type} ${c.article}: +${fmt(q)} → ${fmt(c.stock)}`);
+  renderRecv();renderHome();
+}
+
+function togglePaste(){const b=$('pasteBox');b.style.display=b.style.display==='none'?'block':'none';}
+function renderShipList(){
+  $('shipTabs').innerHTML=tabsHTML('ship');
+  const q=($('shipSearch').value||'').toLowerCase().trim();
+  const list=products.filter(p=>p.finished!=null && inRange(p.article,state.shipRange) && (!q||p.name.toLowerCase().includes(q)||p.article.toLowerCase().includes(q)));
+  $('shipCount').textContent=`${list.length} продуктов на складе готовой`;
+  $('shipList').innerHTML=list.length? list.map(pr=>`<div class="row" onclick="addToCart('${pr.article}')">
+    <div class="thumb">${String(artNum(pr.article)||'•')}</div>
+    <div class="meta"><div class="nm">${pr.name}</div><div class="art">${pr.article} · на складе ${fmt(pr.finished)}</div></div>
+    <div class="qty"><div class="num mono" style="font-size:21px">＋</div></div></div>`).join('') : `<div class="empty">Нет готовой продукции в этом диапазоне</div>`;
+}
+function addToCart(article,qty){
+  const pr=prod(article); if(!pr)return;
+  if(qty==null){const v=prompt(`${pr.name}\nСколько отгружаем, шт? (на складе ${fmt(pr.finished)})`); if(v===null)return; qty=parseInt(v)||0;}
+  if(qty<=0)return;
+  const ex=supplyCart.find(x=>x.article===article);
+  if(ex)ex.qty+=qty; else supplyCart.push({article,qty});
+  renderShipCart();toast(`${pr.name}: ${fmt(qty)} в списке`);
+}
+function removeCart(i){supplyCart.splice(i,1);renderShipCart();}
+function parsePaste(){
+  const txt=($('shipText').value||'').trim(); if(!txt){toast('Вставь список');return;}
+  let added=0;
+  txt.split('\n').map(l=>l.trim()).filter(Boolean).forEach(l=>{
+    const m=l.match(/^(.+?)[\s,;]+(\d+)$/); if(!m)return;
+    const art=m[1].trim().toUpperCase();const qty=parseInt(m[2]);
+    const pr=products.find(p=>p.article.toUpperCase()===art);
+    if(pr&&qty>0){addToCart(pr.article,qty);added++;}
+  });
+  $('shipText').value='';toast(added?`Добавлено ${added} строк`:'Не нашёл артикулов');
+}
+// Подгрузка библиотеки Excel по требованию (не на старте), с запасными источниками
+let xlsxLoading=null;
+function loadXlsx(){
+  if(window.XLSX) return Promise.resolve(window.XLSX);
+  if(xlsxLoading) return xlsxLoading;
+  const sources=[
+    'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
+    'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',
+    'https://unpkg.com/xlsx@0.18.5/dist/xlsx.full.min.js'
+  ];
+  xlsxLoading=new Promise((resolve,reject)=>{
+    let i=0;
+    const tryNext=()=>{
+      if(i>=sources.length){ reject(new Error('no xlsx')); return; }
+      const s=document.createElement('script');
+      s.src=sources[i++];
+      s.onload=()=>window.XLSX?resolve(window.XLSX):tryNext();
+      s.onerror=()=>tryNext();
+      document.head.appendChild(s);
+    };
+    tryNext();
+  });
+  return xlsxLoading;
+}
+function importXlsx(input){
+  const f=input.files[0]; if(!f)return;
+  toast('Читаю файл…');
+  loadXlsx().then(XLSX=>{
+    const r=new FileReader();
+    r.onload=e=>{
+      try{
+        const wb=XLSX.read(e.target.result,{type:'array'});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const rows=XLSX.utils.sheet_to_json(ws,{header:1});
+        let added=0;
+        rows.forEach(row=>{
+          if(!Array.isArray(row))return;
+          let art=null,qty=null;
+          row.forEach(cell=>{const s=String(cell).trim().toUpperCase();
+            if(!art && products.find(p=>p.article.toUpperCase()===s)) art=s;});
+          if(!art)return;
+          row.forEach(cell=>{ if(qty==null){ const n=parseInt(cell);
+            if(!isNaN(n)&&n>0&&n<100000&&String(cell).trim().toUpperCase()!==art) qty=n; } });
+          if(qty){addToCart(art,qty);added++;}
+        });
+        toast(added?`Импортировано ${added} позиц.`:'Не нашёл артикулов в файле');
+      }catch(err){ toast('Не удалось прочитать файл'); }
+      input.value='';
+    };
+    r.readAsArrayBuffer(f);
+  }).catch(()=>{
+    toast('Импорт Excel недоступен — вставь список текстом');
+    input.value='';
+    const pb=$('pasteBox'); if(pb) pb.style.display='block';
+  });
+}
+function renderShipCart(){
+  if(!supplyCart.length){$('shipCart').innerHTML='';return;}
+  let ok=0;
+  const rows=supplyCart.map((it,i)=>{
+    const pr=prod(it.article);const have=pr.finished||0;const bad=it.qty>have;
+    if(!bad)ok++;
+    return `<div class="pr ${bad?'err':''}">
+      <div><div>${pr.name}</div><div class="a">${it.article} · на складе ${fmt(have)}${bad?' · не хватает':''}</div></div>
+      <div class="d">−${fmt(it.qty)}<button class="x" onclick="removeCart(${i})">✕</button></div></div>`;
+  }).join('');
+  $('shipCart').innerHTML=`
+    <div class="sec"><h2>К списанию</h2><span class="cnt">${ok} из ${supplyCart.length} ок</span></div>
+    <div class="ptab">${rows}</div>
+    ${supplyCart.some(it=>it.qty>(prod(it.article).finished||0))?`<div class="notice warn">Красные строки — не хватает на складе, они будут пропущены.</div>`:''}
+    <button class="btn" onclick="doShip()" ${ok?'':'disabled'}>Подтвердить и списать (${ok})</button>`;
+}
+function doShip(){
+  let n=0; const shipped=[];
+  supplyCart.forEach(it=>{const pr=prod(it.article);const have=pr.finished||0;if(it.qty>have)return;
+    pr.finished-=it.qty;n++;shipped.push({article:it.article, qty:it.qty});logOp('ship',`Поставка ${pr.name} (${it.article}): −${fmt(it.qty)} → ${fmt(pr.finished)}`);});
+  if(shipped.length) syncOp('/ship',{items:shipped});
+  supplyCart=[];
+  toast(`Отгружено: ${n} позиц.`);go('home');
+}
+
+function renderInv(){
+  $('invTabs').innerHTML=tabsHTML('inv');
+  const q=($('invSearch').value||'').toLowerCase().trim();
+  const list=products.filter(p=>inRange(p.article,state.invRange) && (!q||p.name.toLowerCase().includes(q)||p.article.toLowerCase().includes(q)));
+  $('invCount').textContent=`${list.length} продуктов`;
+  if(!list.length){$('invList').innerHTML=`<div class="empty">Ничего не найдено в этом диапазоне</div>`;return;}
+  $('invList').innerHTML=list.map(pr=>{
+    const open=openInv.has(pr.article);
+    const cur=pr.finished||0;
+    const head=`<div class="head" onclick="toggleInv('${pr.article}')">
+      <div class="thumb">${artNum(pr.article)||'∗'}</div>
+      <div class="meta"><div class="nm">${pr.name}</div><div class="art">${pr.article} · учётный ${fmt(pr.finished)} шт</div></div>
+      <div class="chev">›</div></div>`;
+    const inner=open?`<div class="inner"><div class="invbox">
+      <div class="field" style="margin-bottom:10px"><label>Фактический остаток по пересчёту, шт</label>
+        <input id="iv-${pr.article}" type="number" min="0" value="${cur}" inputmode="numeric" oninput="invDiff('${pr.article}',${cur})"></div>
+      <div id="ivd-${pr.article}" class="hint" style="margin:0 0 12px">Учётный остаток: <b>${fmt(pr.finished)}</b></div>
+      <div class="btnrow">
+        <button class="btn" onclick="doInvAcc('${pr.article}')">Зафиксировать факт</button>
+        <button class="btn sec" style="flex:0 0 auto;width:auto;padding-left:18px;padding-right:18px" onclick="openProd('${pr.article}')">Карточка →</button>
+      </div></div></div>`:'';
+    return `<div class="acc ${open?'open':''}">${head}${inner}</div>`;
+  }).join('');
+}
+function toggleInv(a){openInv.has(a)?openInv.delete(a):openInv.add(a);renderInv();}
+function invDiff(a,cur){
+  const v=parseInt($('iv-'+a).value);const d=$('ivd-'+a);
+  if(isNaN(v)){d.innerHTML=`Учётный остаток: <b>${fmt(cur)}</b>`;return;}
+  const diff=v-cur;
+  d.innerHTML = diff===0?`Совпадает с учётом`:`Расхождение: <b style="color:${diff<0?'var(--bad)':'var(--good)'}">${diff>0?'+':''}${fmt(diff)}</b> (было ${fmt(cur)} → станет ${fmt(v)})`;
+}
+function doInvAcc(a){
+  const pr=prod(a);const v=Math.max(0,parseInt($('iv-'+a).value));if(isNaN(v))return;
+  const old=pr.finished||0;pr.finished=v;
+  logOp('inv',`Инвентаризация ${pr.name} (${pr.article}): ${fmt(old)} → ${fmt(v)}`);
+  syncOp('/inventory',{kind:'product', article:pr.article, qty:v});
+  toast(`${pr.article}: факт ${fmt(v)} зафиксирован`);
+  renderInv();renderHome();
+}
+
+const kindMap={pack:['pack','Фасовка'],recv:['recv','Приёмка'],ship:['ship','Поставка'],inv:['inv','Инвент.'],edit:['edit','Правка']};
+async function renderLog(){
+  if(SERVER_ON){
+    try{ const d=await apiGet('/log'); log=(d.log||[]).map(e=>({kind:e.kind||'edit',text:e.text||'',who:e.who||'—',when:fmtWhen(e.created_at)})); }catch(e){}
+  }
+  if(!log.length){$('logBody').innerHTML='<div class="empty">Пока нет операций. Проведи фасовку, приёмку или правку — записи появятся здесь.</div>';return;}
+  $('logBody').innerHTML=log.map(e=>{const k=kindMap[e.kind]||['edit','—'];
+    return `<div class="jrow"><div class="h"><span>${e.who}</span><span>${e.when}</span></div>
+      <div class="b"><span class="k ${k[0]}">${k[1]}</span>${e.text}</div></div>`;}).join('');
+}
+function fmtWhen(ts){ try{ return new Date(ts).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); }catch(e){ return ''; } }
+
+/* ============================================================
+   МОСТ К СЕРВЕРУ — подключение к базе через бэкенд.
+   Работает в двух режимах:
+   • есть сервер → данные грузятся и сохраняются в базе (постоянно);
+   • нет сервера (демо на Netlify) → приложение работает на встроенных
+     данных как раньше, без сохранения. Ничего не ломается.
+   ============================================================ */
+const API_BASE = (location.origin && location.origin.startsWith('http')) ? location.origin + '/api' : '';
+let SERVER_ON = false;
+const tg = (function(){ try{ return (window.Telegram && Telegram.WebApp) ? Telegram.WebApp : null; }catch(e){ return null; } })();
+let initData = (tg && tg.initData) ? tg.initData : '';
+
+// имя пользователя из Telegram (для журнала)
+(function(){
+  try{
+    const u = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+    if(u){ user.name = [u.first_name, u.last_name].filter(Boolean).join(' ') || u.username || ('id'+u.id); }
+  }catch(e){}
+})();
+
+async function apiGet(path){
+  const r = await fetch(API_BASE+path, {headers:{'X-Tg-Init':initData}});
+  if(!r.ok) throw new Error('http '+r.status);
+  return r.json();
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+async function apiPost(path, body){
+  const payload = Object.assign({actor:user.name, init_data:initData, initData:initData}, body||{});
+  if(!payload.op_id) payload.op_id = uid();   // номер операции — чтобы повтор не задвоился
+  let lastErr;
+  for(let attempt=0; attempt<3; attempt++){
+    try{
+      const r = await fetch(API_BASE+path, {
+        method:'POST',
+        headers:{'Content-Type':'application/json','X-Tg-Init':initData},
+        body: JSON.stringify(payload)
+      });
+      if(r.status>=400 && r.status<500){          // ошибка в данных — повтор не поможет
+        const j = await r.json().catch(()=>({}));
+        return (j && j.ok===false) ? j : {ok:false, error:'ошибка запроса ('+r.status+')'};
+      }
+      if(!r.ok) throw new Error('http '+r.status); // 5xx — повторим
+      return await r.json().catch(()=>({ok:true}));
+    }catch(e){
+      lastErr = e;
+      await new Promise(res=>setTimeout(res, 600*(attempt+1))); // пауза перед повтором
+    }
+  }
+  throw lastErr || new Error('network');
+}
+
+// влить состояние с сервера в существующие массивы (по артикулу), не ломая структуру
+function applyState(st){
+  if(!st) return;
+  if(Array.isArray(st.components)){
+    st.components.forEach(sc=>{
+      const c = comp(sc.article);
+      if(c){
+        if(sc.stock!=null)c.stock=sc.stock;
+        if(sc.min_qty!=null)c.min=sc.min_qty;
+        if(sc.parent!==undefined)c.parent=sc.parent;
+        if(sc.is_general!==undefined)c.general=sc.is_general;
+        if(sc.photo_url!=null)c.photo=sc.photo_url;
+      }
+    });
+  }
+  if(Array.isArray(st.products)){
+    st.products.forEach(sp=>{
+      const p = prod(sp.article);
+      if(p){
+        if('finished_qty' in sp)p.finished=sp.finished_qty;
+        if(Array.isArray(sp.bom))p.bom=sp.bom;
+        if(sp.photo_url!=null)p.photo=sp.photo_url;
+      }
+    });
+  }
+}
+
+// ---- очередь неотправленных операций: переживает обрыв связи и перезагрузку ----
+let pendingQueue = [];
+function loadPending(){ try{ pendingQueue = JSON.parse(localStorage.getItem('arno_pending')||'[]')||[]; }catch(e){ pendingQueue=[]; } }
+function savePending(){ try{ localStorage.setItem('arno_pending', JSON.stringify(pendingQueue)); }catch(e){} }
+function updatePendingBar(){
+  const el=$('pendingBar'); if(!el) return;
+  if(pendingQueue.length){ el.style.display='flex'; const s=el.querySelector('span'); if(s) s.textContent = pendingQueue.length+' операц. не отправлено'; }
+  else el.style.display='none';
+}
+function queueOp(path, body){ pendingQueue.push({path, body, ts:Date.now()}); savePending(); updatePendingBar(); }
+let flushing=false;
+async function flushPending(){
+  if(flushing || !SERVER_ON || !pendingQueue.length) return;
+  flushing=true;
+  const rest=[];
+  for(const op of pendingQueue){
+    try{
+      await apiPost(op.path, op.body);   // тот же op_id — повтор безопасен (сервер не задвоит)
+    }catch(e){ rest.push(op); }          // связь снова пропала — оставим на следующий раз
+  }
+  pendingQueue = rest; savePending(); updatePendingBar();
+  flushing=false;
+  apiGet('/state').then(st=>{ applyState(st); refreshVisible(); }).catch(()=>{});
+}
+
+// фоновая отправка операции на сервер (не блокирует интерфейс)
+function syncOp(path, body){
+  if(!SERVER_ON) return;            // демо-режим — не шлём
+  const b = Object.assign({op_id: uid()}, body||{});  // фиксируем номер — повтор безопасен
+  apiPost(path, b).then(res=>{
+    if(res && res.ok===false){ toast('⚠ '+(res.error||'не сохранилось')); }
+    apiGet('/state').then(st=>{ applyState(st); refreshVisible(); }).catch(()=>{});
+  }).catch(()=>{
+    queueOp(path, b);   // НЕ теряем — уйдёт само, как появится связь; экран оставляем как есть
+    toast('⚠ Нет связи. Операция сохранена и отправится сама, как появится интернет');
+  });
+}
+function refreshVisible(){
+  const on=id=>{const el=$(id);return el&&el.classList.contains('on');};
+  if(on('s-home'))renderHome();
+  else if(on('s-stock'))renderStock();
+  else if(on('s-cat'))renderCatalog();
+  else if(on('s-recv'))renderRecv();
+  else if(on('s-inv'))renderInv();
+  else if(on('s-log'))renderLog();
+}
+
+async function bootstrap(){
+  showUserBadge();
+  if(!API_BASE){ renderHome(); return; }
+  try{
+    // проверка сервера с таймаутом, чтобы на Netlify не висело и не шумело
+    const ctrl = new AbortController();
+    const t = setTimeout(()=>ctrl.abort(), 3000);
+    const r = await fetch(API_BASE+'/health', {signal:ctrl.signal}).catch(()=>null);
+    clearTimeout(t);
+    if(r && r.ok){
+      const health = await r.json().catch(()=>null);
+      if(health && health.ok){
+        const st = await apiGet('/state').catch(()=>null);
+        if(st){ applyState(st); SERVER_ON = true; }
+      }
+    }
+  }catch(e){ SERVER_ON = false; }
+  loadPending(); updatePendingBar();
+  renderHome();
+  if(SERVER_ON) flushPending();
+}
+
+// автоматически досылаем накопленное, когда появляется связь / возвращаемся в приложение
+window.addEventListener('online', ()=>flushPending());
+window.addEventListener('focus', ()=>flushPending());
+setInterval(()=>{ try{ flushPending(); }catch(e){} }, 25000);
+
+// Перехват ошибок установлен в самом начале <head> — здесь дублировать не нужно.
+
+bootstrap();
+</script>
+</body>
+</html>
